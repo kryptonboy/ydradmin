@@ -2,12 +2,31 @@
 
 Interface d'administration (Vue 3 + Vite + Pinia + Bootstrap) de l'API Yu-Gi-Oh! Destiny Reborn.
 
+## Prérequis
+
+- Node.js `^20.19.0` ou `>=22.12.0`, npm.
+- L'API (`../../newkryproject`) installée et lancée : voir son README.
+- Un compte administrateur sur cette API : `php bin/console app:create-user <nom> <mot de passe> <e-mail> --admin` dans `../../newkryproject`.
+
 ## Installation
 
 ```sh
 npm install
 cp .env.example .env   # puis renseigner VITE_API_URL
 ```
+
+`VITE_API_URL` est l'adresse de l'API suivie de `/api` :
+
+- `http://yugiohdestinyreborn/api` : virtual host WAMP de l'API (il suffit que WAMP tourne) ;
+- `http://127.0.0.1:8123/api` : serveur PHP lancé dans `../../newkryproject` avec `php -d xdebug.mode=off -S 127.0.0.1:8123 -t public`.
+
+## Lancer l'admin
+
+```sh
+npm run dev
+```
+
+L'admin est sur http://localhost:5173 ; se connecter avec le compte administrateur.
 
 ## Scripts
 
