@@ -33,6 +33,10 @@ export const useAuthStore = defineStore('auth', {
         await fetchWrapper.post(`${baseUrl}/login_check`, { username, password })
       } catch (error) {
         this.isChecking = false
+        // Réseau coupé ou panne : le message brut (« Failed to fetch ») ne dirait rien d'utile
+        if (!(error instanceof ApiError) || error.status >= 500) {
+          throw new Error("L'API ne répond pas correctement : connexion impossible. Réessaie.")
+        }
         throw error
       }
       await this.checkSession()

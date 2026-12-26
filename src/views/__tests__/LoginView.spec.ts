@@ -52,6 +52,18 @@ describe('page de connexion', () => {
     expect(router.push).toHaveBeenCalledWith('/')
   })
 
+  it.each([
+    ['réseau coupé', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['erreur 500', () => Promise.resolve(reply(500, { detail: 'Internal Server Error' }))],
+  ])('explique en français une API injoignable (%s)', async (_, answer) => {
+    api.mockImplementationOnce(answer)
+    const wrapper = render()
+    await submit(wrapper)
+    expect(wrapper.find('[role="alert"]').text()).toBe(
+      "L'API ne répond pas correctement : connexion impossible. Réessaie.",
+    )
+  })
+
   it('affiche que le navigateur a refusé le cookie', async () => {
     api.mockResolvedValueOnce(reply(204)).mockResolvedValueOnce(reply(401, {}))
     const wrapper = render()
