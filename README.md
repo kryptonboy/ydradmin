@@ -92,7 +92,7 @@ npm run gen   # exporte le schéma OpenAPI depuis ../../newkryproject puis rég�
 ## Decks
 
 - Page de modération `/decks` (ressource `decks`) : liste filtrable (nom, auteur, format, public, masqué), résumé des cartes par section, bascule masquer/afficher (PATCH `{hidden}` seul : le reste du deck appartient au joueur), suppression, et feuille de tournoi PDF.
-- Trois PDF par deck, pour contrôle : feuille de tournoi (`sheet`, en-tête facultatif prénom/nom/pays/COSSY saisi dans le panneau au-dessus de la liste), liste simple (`list`) et planche de proxies (`proxies`). Chacun exige le jeton : il est téléchargé via `fetchWrapper.getBlob` puis ouvert dans un nouvel onglet (un lien direct n'enverrait pas l'authentification).
+- Trois PDF par deck, pour contrôle : feuille de tournoi (`sheet`, en-tête facultatif prénom/nom/pays/COSSY saisi dans le panneau au-dessus de la liste), liste simple (`list`) et planche de proxies (`proxies`). Chacun exige une session ouverte : il est téléchargé via `fetchWrapper.getBlob` puis ouvert dans un nouvel onglet (un lien direct n'enverrait pas l'en-tête `Origin` exigé par l'API).
 - Le sous-type de carte a un indicateur `extraDeck` (Fusion, Synchro, Xyz, Lien) qui sert à ranger les cartes dans l'Extra Deck.
 - Les règles de validation viennent des formats de jeu, groupes de cartes, restrictions (limites 0/1/2 par format) et des formats liés aux extensions : tout se saisit dans les pages « Formats de jeu », « Restrictions » et la modale d'extension.
 
@@ -129,8 +129,8 @@ npm run gen   # exporte le schéma OpenAPI depuis ../../newkryproject puis rég�
 
 ## Sécurité
 
-- Le JWT est conservé dans `localStorage` (clé `token`) : il est lisible par tout script de la page en cas de faille XSS. Ne jamais utiliser `v-html` avec du contenu venant de l'API (le BBCode des cartes doit être converti puis assaini avant affichage).
-- Un 401 de l'API déconnecte l'utilisateur ; un 403 (droits insuffisants) ne le déconnecte pas.
+- La session est un cookie `HttpOnly` : aucun script ne peut le lire, et aucun jeton n'est gardé dans le navigateur. Une faille XSS pourrait quand même agir avec la session ouverte. Ne jamais utiliser `v-html` avec du contenu venant de l'API (le BBCode des cartes doit être converti puis assaini avant affichage).
+- Un 401 de l'API déconnecte l'utilisateur ; un 403 (droits insuffisants) ne le déconnecte pas. Une panne ou une coupure réseau pendant la vérification de la session n'est pas une déconnexion : la page de connexion le dit et propose de réessayer.
 - En production, `VITE_API_URL` doit pointer vers une URL HTTPS.
 - `npm audit --omit=dev` ne remonte aucune vulnérabilité ; les alertes restantes concernent des outils de développement (vitest, eslint, etc.).
 

@@ -52,6 +52,37 @@ describe('session par cookie', () => {
     expect(router.push).not.toHaveBeenCalled()
   })
 
+  it("n'accuse pas le cookie quand l'API tombe en panne juste après la connexion", async () => {
+    answers([204], [500])
+    const auth = useAuthStore()
+
+    await expect(auth.login('boss', 'secret')).rejects.toThrow(/API ne répond pas/)
+    expect(auth.isAuthChecked).toBe(false)
+  })
+
+  it('garde le compte connecté quand la vérification tombe en panne', async () => {
+    const auth = useAuthStore()
+    auth.user = BOSS
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    await auth.checkSession()
+
+    expect(auth.user).toEqual(BOSS)
+    expect(auth.sessionError).toMatch(/API ne répond pas/)
+  })
+
+  it("se déconnecte quand l'API répond que la session est déjà finie", async () => {
+    const auth = useAuthStore()
+    auth.user = BOSS
+
+    answers([401, { error: 'Unauthenticated' }])
+    await auth.logout()
+
+    expect(auth.user).toBeNull()
+    expect(alert).not.toHaveBeenCalled()
+    expect(router.push).toHaveBeenCalledWith('/login')
+  })
+
   it("ne se dit déconnecté que si l'API a retiré le cookie", async () => {
     const auth = useAuthStore()
     auth.user = BOSS

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { createFetchWrapper, router } from '@/helpers'
+import { ApiError, createFetchWrapper, router } from '@/helpers'
 import type { AuthStateData } from '@/types/states/AuthStateData'
 import type { User } from '@/types/User'
 
@@ -11,6 +11,7 @@ export const useAuthStore = defineStore('auth', {
     returnUrl: null,
     isAuthChecked: false,
     isChecking: false,
+    sessionError: null,
   }),
   getters: {
     /** Rôles du compte connecté, lus sur /me (affichage seulement : l'API fait foi) */
@@ -27,6 +28,7 @@ export const useAuthStore = defineStore('auth', {
       const fetchWrapper = createFetchWrapper(this)
 
       this.isChecking = true
+      this.sessionError = null
       try {
         await fetchWrapper.post(`${baseUrl}/login_check`, { username, password })
       } catch (error) {
@@ -34,6 +36,7 @@ export const useAuthStore = defineStore('auth', {
         throw error
       }
       await this.checkSession()
+      if (this.sessionError) throw new Error(this.sessionError)
       if (!this.user) {
         throw new Error(
           "Session non enregistrée : le navigateur a refusé le cookie, ou l'API n'est pas sur le même domaine que l'admin.",
@@ -41,15 +44,26 @@ export const useAuthStore = defineStore('auth', {
       }
       router.push(this.returnUrl || '/')
     },
-    /** Le cookie de session est illisible ici : seul /me dit si l'on est connecté. */
+    /**
+     * Le cookie de session est illisible ici : seul /me dit si l'on est connecté. Seul un 401 veut
+     * dire « déconnecté » ; après une panne, la session reste à vérifier.
+     */
     async checkSession() {
       this.isChecking = true
       try {
         this.user = await createFetchWrapper(this).get<User>(`${baseUrl}/me`)
-      } catch {
-        this.user = null
-      } finally {
+        this.sessionError = null
         this.isAuthChecked = true
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          this.user = null
+          this.sessionError = null
+          this.isAuthChecked = true
+        } else {
+          this.sessionError =
+            "L'API ne répond pas correctement : impossible de vérifier la session. Elle est peut-être toujours ouverte."
+        }
+      } finally {
         this.isChecking = false
       }
     },
