@@ -17,8 +17,10 @@ cp .env.example .env   # puis renseigner VITE_API_URL
 
 `VITE_API_URL` est l'adresse de l'API suivie de `/api` :
 
-- `http://yugiohdestinyreborn/api` : virtual host WAMP de l'API (il suffit que WAMP tourne) ;
-- `http://127.0.0.1:8123/api` : serveur PHP lancé dans `../../newkryproject` avec `php -d xdebug.mode=off -S 127.0.0.1:8123 -t public`.
+- en local : `http://localhost:8123/api`, serveur PHP lancé dans `../../newkryproject` avec `php -d xdebug.mode=off -S 127.0.0.1:8123 -t public` ;
+- **`localhost` obligatoire**, comme l'admin : avec `127.0.0.1` ou le virtual host WAMP `yugiohdestinyreborn`, le navigateur voit deux sites différents et n'envoie pas le cookie de session.
+
+La session est un cookie `HttpOnly` posé par l'API (détail : `../../newkryproject/docs/users.md`, « Connexion et sessions »), séparé de celui du site public. L'adresse exacte de l'admin doit être dans `ADMIN_URL` côté API.
 
 ## Lancer l'admin
 

@@ -2,16 +2,9 @@ import type { AuthState } from '@/types/states/AuthState'
 import { createApiError } from './api-error'
 
 export function createFetchWrapper(authState: AuthState) {
-  function authHeader(url: string): Record<string, string> {
-    const token = authState.token
-    const isLoggedIn = !!token
-    const isApiUrl = url.startsWith(import.meta.env.VITE_API_URL)
-
-    if (isLoggedIn && isApiUrl) {
-      return { Authorization: `Bearer ${token}` }
-    }
-
-    return {}
+  /** La session est un cookie HttpOnly : il n'est envoyé qu'à l'API, jamais lu ici. */
+  function credentials(url: string): RequestCredentials {
+    return url.startsWith(import.meta.env.VITE_API_URL) ? 'include' : 'omit'
   }
 
   async function handleResponse<T>(response: Response): Promise<T> {
@@ -24,8 +17,8 @@ export function createFetchWrapper(authState: AuthState) {
 
     if (!response.ok) {
       // 401 = session expirée ; 403 = droits insuffisants (la session reste valide)
-      if (response.status === 401 && authState.token) {
-        authState.logout()
+      if (response.status === 401 && authState.user) {
+        authState.sessionExpired()
       }
       return Promise.reject(createApiError(data, response.status, response.statusText))
     }
@@ -39,10 +32,11 @@ export function createFetchWrapper(authState: AuthState) {
       body?: unknown,
       isFormData: boolean = false,
     ): Promise<T> => {
-      const headers: HeadersInit = authHeader(url)
+      const headers: HeadersInit = {}
       const requestOptions: RequestInit = {
         method,
         headers,
+        credentials: credentials(url),
       }
 
       if (body) {
@@ -67,11 +61,11 @@ export function createFetchWrapper(authState: AuthState) {
     put: request('PUT'),
     delete: request('DELETE'),
     patch: request('PATCH'),
-    /** Télécharge un fichier (ex. PDF) avec l'authentification : un lien direct n'enverrait pas le jeton. */
+    /** Télécharge un fichier (ex. PDF) avec l'authentification : un lien direct n'enverrait pas l'en-tête Origin exigé par l'API. */
     getBlob: async (url: string): Promise<Blob> => {
-      const response = await fetch(url, { headers: authHeader(url) })
+      const response = await fetch(url, { credentials: credentials(url) })
       if (!response.ok) {
-        if (response.status === 401 && authState.token) authState.logout()
+        if (response.status === 401 && authState.user) authState.sessionExpired()
         const text = await response.text()
         let data: unknown = null
         try {
@@ -83,12 +77,9 @@ export function createFetchWrapper(authState: AuthState) {
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     upload: async <T = any>(url: string, formData: FormData): Promise<T> => {
-      const headers: HeadersInit = {
-        ...authHeader(url),
-      }
       const response = await fetch(url, {
         method: 'POST',
-        headers,
+        credentials: credentials(url),
         body: formData,
       })
 

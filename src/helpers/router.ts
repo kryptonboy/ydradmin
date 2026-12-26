@@ -129,7 +129,7 @@ router.beforeEach(async (to) => {
   const auth = useAuthStore()
 
   if (!auth.isAuthChecked && !auth.isChecking) {
-    await auth.loadFromStorage()
+    await auth.checkSession()
   }
 
   if (authRequired && !auth.user) {

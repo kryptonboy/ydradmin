@@ -1,8 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, createApiError, getErrorMessage } from '../api-error'
 import { createFetchWrapper } from '../fetch-wrapper'
 
-const API_URL = import.meta.env.VITE_API_URL ?? ''
+const API_URL = 'http://api.test/api'
+const USER = { id: 1, username: 'boss', avatar: '' }
+
+beforeEach(() => {
+  vi.stubEnv('VITE_API_URL', API_URL)
+})
 
 function mockFetch(status: number, body: unknown) {
   vi.stubGlobal(
@@ -18,6 +23,7 @@ function mockFetch(status: number, body: unknown) {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 describe('createApiError', () => {
@@ -47,33 +53,35 @@ describe('createApiError', () => {
 })
 
 describe('createFetchWrapper', () => {
-  it('déconnecte sur 401 quand un token est présent', async () => {
+  it('termine la session sur 401 quand un compte est connecté', async () => {
     mockFetch(401, { message: 'Expired JWT Token' })
-    const logout = vi.fn()
-    const wrapper = createFetchWrapper({ token: 'jwt', logout })
+    const sessionExpired = vi.fn()
+    const wrapper = createFetchWrapper({ user: USER, sessionExpired })
 
     await expect(wrapper.get(`${API_URL}/cards`)).rejects.toThrow('Expired JWT Token')
-    expect(logout).toHaveBeenCalledOnce()
+    expect(sessionExpired).toHaveBeenCalledOnce()
   })
 
   it('ne déconnecte pas sur 403', async () => {
     mockFetch(403, { detail: 'Accès refusé' })
-    const logout = vi.fn()
-    const wrapper = createFetchWrapper({ token: 'jwt', logout })
+    const sessionExpired = vi.fn()
+    const wrapper = createFetchWrapper({ user: USER, sessionExpired })
 
     await expect(wrapper.get(`${API_URL}/cards`)).rejects.toMatchObject({ status: 403 })
-    expect(logout).not.toHaveBeenCalled()
+    expect(sessionExpired).not.toHaveBeenCalled()
   })
 
-  it('lit le token courant à chaque requête', async () => {
+  it("envoie le cookie de session à l'API, sans jeton, et à elle seule", async () => {
     mockFetch(200, {})
-    const authState = { token: null as string | null, logout: vi.fn() }
-    const wrapper = createFetchWrapper(authState)
+    const wrapper = createFetchWrapper({ user: USER, sessionExpired: vi.fn() })
 
-    authState.token = 'nouveau'
     await wrapper.get(`${API_URL}/cards`)
+    const init = vi.mocked(fetch).mock.calls[0]?.[1]
+    expect(init?.credentials).toBe('include')
+    expect(init?.headers).not.toHaveProperty('Authorization')
 
-    const headers = vi.mocked(fetch).mock.calls[0][1]?.headers as Record<string, string>
-    expect(headers.Authorization).toBe('Bearer nouveau')
+    mockFetch(200, {})
+    await wrapper.get('https://ailleurs.example/cards')
+    expect(vi.mocked(fetch).mock.calls[0]?.[1]?.credentials).toBe('omit')
   })
 })

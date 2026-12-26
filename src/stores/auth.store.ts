@@ -7,7 +7,6 @@ const baseUrl = `${import.meta.env.VITE_API_URL}`
 
 export const useAuthStore = defineStore('auth', {
   state: (): AuthStateData => ({
-    token: null,
     user: null,
     returnUrl: null,
     isAuthChecked: false,
@@ -29,49 +28,54 @@ export const useAuthStore = defineStore('auth', {
 
       this.isChecking = true
       try {
-        const { token } = await fetchWrapper.post<{ token: string }>(`${baseUrl}/login_check`, {
-          username,
-          password,
-        })
-        this.token = token
-        localStorage.setItem('token', token)
+        await fetchWrapper.post(`${baseUrl}/login_check`, { username, password })
       } catch (error) {
         this.isChecking = false
         throw error
       }
-      await this.checkToken()
+      await this.checkSession()
+      if (!this.user) {
+        throw new Error(
+          "Session non enregistrée : le navigateur a refusé le cookie, ou l'API n'est pas sur le même domaine que l'admin.",
+        )
+      }
       router.push(this.returnUrl || '/')
     },
-    async loadFromStorage() {
-      const token = localStorage.getItem('token')
-      if (token) {
-        this.token = token
-        await this.checkToken()
-      } else {
-        this.isAuthChecked = true
-      }
-    },
-    async checkToken() {
-      const fetchWrapper = createFetchWrapper(this)
+    /** Le cookie de session est illisible ici : seul /me dit si l'on est connecté. */
+    async checkSession() {
       this.isChecking = true
       try {
-        const user = await fetchWrapper.get<User>(`${baseUrl}/me`)
-        this.user = user
+        this.user = await createFetchWrapper(this).get<User>(`${baseUrl}/me`)
       } catch {
         this.user = null
-        this.token = null
-        localStorage.removeItem('token')
       } finally {
         this.isAuthChecked = true
         this.isChecking = false
       }
     },
-    logout() {
-      this.token = null
+    sessionExpired() {
       this.user = null
       this.isAuthChecked = true
-      localStorage.removeItem('token')
       router.push('/login')
+    },
+    /** Seule l'API peut retirer le cookie : en cas d'échec, on reste connecté plutôt que de le masquer. */
+    async logout() {
+      const response = await fetch(`${baseUrl}/logout`, {
+        method: 'POST',
+        credentials: 'include',
+      }).catch(() => null)
+      if (!response?.ok && response?.status !== 401) {
+        alert("Déconnexion impossible : l'API ne répond pas. Réessaie.")
+        return
+      }
+      this.sessionExpired()
     },
   },
 })
+
+// Jeton des anciennes versions de l'admin : il ne doit plus rester lisible dans le navigateur.
+try {
+  localStorage.removeItem('token')
+} catch {
+  // stockage indisponible : rien à retirer
+}
