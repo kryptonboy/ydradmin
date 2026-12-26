@@ -128,8 +128,10 @@ router.beforeEach(async (to) => {
   const authRequired = !publicPages.includes(to.path)
   const auth = useAuthStore()
 
-  if (!auth.isAuthChecked && !auth.isChecking) {
-    await auth.loadFromStorage()
+  // Après une panne, la page de connexion propose de réessayer : pas de nouvel appel en y arrivant.
+  const failedAlready = to.path === '/login' && auth.sessionError !== null
+  if (!auth.isAuthChecked && !auth.isChecking && !failedAlready) {
+    await auth.checkSession()
   }
 
   if (authRequired && !auth.user) {

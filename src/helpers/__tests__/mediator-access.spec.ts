@@ -5,7 +5,6 @@ import { router } from '../router'
 
 function signIn(roles?: string[]) {
   const auth = useAuthStore()
-  auth.token = 'jeton'
   auth.user = { id: 5, username: 'medi', avatar: '', roles }
   auth.isAuthChecked = true
   return auth

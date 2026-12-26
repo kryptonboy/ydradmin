@@ -1,9 +1,10 @@
 import type { User } from '../User'
 
 export interface AuthStateData {
-  token: string | null
   user: User | null
   returnUrl: string | null
   isAuthChecked: boolean
   isChecking: boolean
+  /** Session impossible à vérifier (panne, réseau) : elle est peut-être toujours ouverte. */
+  sessionError: string | null
 }
